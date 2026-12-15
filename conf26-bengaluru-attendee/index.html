@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#04070B" />
+    <title>Bengaluru .conf26 Unpacked | Attendee Card</title>
+    <meta name="description" content="Create and download your Bengaluru .conf26 Unpacked attendee card." />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a href="#main" aria-label="Splunk by Cisco"><img src="assets/splunk-by-cisco-white.svg" alt="Splunk by Cisco" /></a>
+      <span>Attendee card studio</span>
+    </header>
+
+    <main id="main">
+      <section class="intro">
+        <p class="eyebrow">Bengaluru · 16 December 2026</p>
+        <h1>Make your attendee card.</h1>
+        <p>Upload a photo, check your card, then download it with a caption ready to share.</p>
+      </section>
+
+      <section class="studio" aria-label="Bengaluru attendee card studio">
+        <div class="controls">
+          <section class="panel">
+            <h2>1. Add your photo</h2>
+            <p class="hint">Choose a clear square or portrait photo. It will be cropped into the circle on the card and stays in this browser.</p>
+            <label class="file-button" for="photo-upload">Choose photo</label>
+            <input id="photo-upload" type="file" accept="image/png,image/jpeg,image/webp" />
+            <p id="photo-status" class="status" aria-live="polite">No photo selected yet.</p>
+            <div id="crop-controls" class="crop-controls hidden">
+              <label for="photo-zoom">Zoom</label>
+              <input id="photo-zoom" type="range" min="1" max="2.6" step="0.01" value="1" />
+              <label for="photo-x">Move left or right</label>
+              <input id="photo-x" type="range" min="-1" max="1" step="0.01" value="0" />
+              <label for="photo-y">Move up or down</label>
+              <input id="photo-y" type="range" min="-1" max="1" step="0.01" value="0" />
+            </div>
+          </section>
+
+          <section class="panel caption-panel">
+            <h2>2. Share your post</h2>
+            <label for="caption">Suggested caption</label>
+            <textarea id="caption" rows="6">I’m attending .conf26 Unpacked in Bengaluru on 16 December 2026.
+
+Looking forward to connecting with the community.
+
+#confunpackedBLR26</textarea>
+            <div class="actions">
+              <button id="download-card" class="primary" type="button" disabled>Download square card</button>
+              <button id="copy-caption" class="secondary" type="button">Copy caption</button>
+              <button id="open-linkedin" class="secondary" type="button">Copy caption and open LinkedIn</button>
+            </div>
+            <p id="action-status" class="status" aria-live="polite"></p>
+          </section>
+        </div>
+
+        <section class="preview panel" aria-label="Live card preview">
+          <div class="preview-heading"><div><p class="eyebrow">Live preview</p><h2>1080 × 1080</h2></div><span class="format-tag">Square post</span></div>
+          <canvas id="card-canvas" width="1080" height="1080" aria-label="Bengaluru .conf26 Unpacked attendee card preview"></canvas>
+          <p class="hint">The card is ready for LinkedIn or other square-post formats.</p>
+        </section>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
