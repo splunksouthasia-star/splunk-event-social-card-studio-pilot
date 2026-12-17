@@ -6,7 +6,12 @@ const cropControls = document.querySelector('#crop-controls');
 const caption = document.querySelector('#caption');
 const actionStatus = document.querySelector('#action-status');
 const downloadButton = document.querySelector('#download-card');
-const state = { background: null, logo: null, photo: null, zoom: 1, x: 0, y: 0 };
+const zoomInput = document.querySelector('#photo-zoom');
+const xInput = document.querySelector('#photo-x');
+const yInput = document.querySelector('#photo-y');
+const portrait = { x: 871, y: 224, radius: 145, stroke: 9 };
+const state = { artwork: null, logo: null, ready: false, photo: null, zoom: 1, x: 0, y: 0 };
+let photoRequest = 0;
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -17,65 +22,110 @@ function loadImage(src) {
   });
 }
 
-function render() {
-  const scale = canvas.width / 1254;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.save();
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.drawImage(state.background, 0, 0, 1254, 1254);
+function prepareArtwork(image) {
+  const layer = document.createElement('canvas');
+  layer.width = image.naturalWidth;
+  layer.height = image.naturalHeight;
+  const layerCtx = layer.getContext('2d');
+  layerCtx.drawImage(image, 0, 0);
 
-  const logoWidth = 300;
-  const logoHeight = logoWidth * state.logo.height / state.logo.width;
-  ctx.drawImage(state.logo, 70, 45, logoWidth, logoHeight);
+  // Feather the artwork's perimeter so its own colors blend into the card.
+  layerCtx.globalCompositeOperation = 'destination-in';
+  const horizontal = layerCtx.createLinearGradient(0, 0, layer.width, 0);
+  horizontal.addColorStop(0, 'transparent');
+  horizontal.addColorStop(0.09, '#ffffff');
+  horizontal.addColorStop(0.91, '#ffffff');
+  horizontal.addColorStop(1, 'transparent');
+  layerCtx.fillStyle = horizontal;
+  layerCtx.fillRect(0, 0, layer.width, layer.height);
 
-  const photo = { x: 842, y: 240, size: 354 };
-  const cx = photo.x + photo.size / 2;
-  const cy = photo.y + photo.size / 2;
+  const vertical = layerCtx.createLinearGradient(0, 0, 0, layer.height);
+  vertical.addColorStop(0, 'transparent');
+  vertical.addColorStop(0.17, '#ffffff');
+  vertical.addColorStop(0.89, '#ffffff');
+  vertical.addColorStop(1, 'transparent');
+  layerCtx.fillStyle = vertical;
+  layerCtx.fillRect(0, 0, layer.width, layer.height);
+  return layer;
+}
+
+function drawPortrait() {
+  const { x, y, radius, stroke } = portrait;
+  const diameter = radius * 2;
   ctx.save();
   ctx.beginPath();
-  ctx.arc(cx, cy, photo.size / 2 - 5, 0, Math.PI * 2);
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.clip();
+  ctx.fillStyle = '#201729';
+  ctx.fillRect(x - radius, y - radius, diameter, diameter);
   if (state.photo) {
     const image = state.photo;
-    const cropScale = Math.max(photo.size / image.width, photo.size / image.height) * state.zoom;
-    const imageWidth = image.width * cropScale;
-    const imageHeight = image.height * cropScale;
-    const dx = (imageWidth - photo.size) / 2;
-    const dy = (imageHeight - photo.size) / 2;
-    ctx.drawImage(image,
-      photo.x - dx + state.x * dx,
-      photo.y - dy + state.y * dy,
-      imageWidth,
-      imageHeight);
+    const cropScale = diameter / Math.min(image.naturalWidth, image.naturalHeight) * state.zoom;
+    const width = Math.max(diameter, image.naturalWidth * cropScale);
+    const height = Math.max(diameter, image.naturalHeight * cropScale);
+    const extraX = (width - diameter) / 2;
+    const extraY = (height - diameter) / 2;
+    ctx.drawImage(image, x - width / 2 + state.x * extraX, y - height / 2 + state.y * extraY, width, height);
   } else {
-    ctx.fillStyle = 'rgba(37, 22, 48, .92)';
-    ctx.fillRect(photo.x, photo.y, photo.size, photo.size);
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '500 27px Inter, Arial, sans-serif';
+    ctx.font = '500 23px Inter, Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Add your photo', cx, cy);
+    ctx.fillText('Add your photo', x, y);
   }
   ctx.restore();
-  ctx.beginPath();
-  ctx.arc(cx, cy, 182, 0, Math.PI * 2);
-  ctx.strokeStyle = '#FF655D';
-  ctx.lineWidth = 12;
-  ctx.stroke();
 
+  // The photo extends beneath the stroke, so the ring always covers the crop edge.
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = '#FF655D';
+  ctx.lineWidth = stroke;
+  ctx.stroke();
+}
+
+function render() {
+  if (!state.ready) return;
+  ctx.save();
+  ctx.imageSmoothingQuality = 'high';
+  const base = ctx.createLinearGradient(0, 0, 1080, 1080);
+  base.addColorStop(0, '#110b19');
+  base.addColorStop(0.46, '#071337');
+  base.addColorStop(1, '#241020');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const glow = ctx.createRadialGradient(0, 670, 0, 0, 670, 720);
+  glow.addColorStop(0, '#541236');
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(state.artwork, 15, 269);
+
+  const logoWidth = 240;
+  const logoHeight = logoWidth * state.logo.naturalHeight / state.logo.naturalWidth;
+  ctx.drawImage(state.logo, 64, 44, logoWidth, logoHeight);
+
+  drawPortrait();
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
+  ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '600 88px Inter, Arial, sans-serif';
-  ctx.fillText('I’m attending', 124, 333);
-  ctx.font = '600 72px Inter, Arial, sans-serif';
-  ctx.fillText('.conf26 Unpacked', 124, 431);
-  ctx.font = '600 84px Inter, Arial, sans-serif';
-  ctx.fillText('Mumbai', 86, 772);
-  ctx.font = '600 54px Inter, Arial, sans-serif';
-  ctx.fillText('18 December 2026', 86, 869);
-  ctx.font = '600 52px Inter, Arial, sans-serif';
-  ctx.fillText('#confunpackedBOM26', 86, 1092);
+  ctx.font = '600 79px Inter, Arial, sans-serif';
+  ctx.fillText('I’m attending', 64, 237);
+  ctx.font = '600 60px Inter, Arial, sans-serif';
+  ctx.fillText('.conf26 Unpacked', 64, 312);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(64, 918.5);
+  ctx.lineTo(1016, 918.5);
+  ctx.stroke();
+  ctx.font = '600 55px Inter, Arial, sans-serif';
+  ctx.fillText('Mumbai', 64, 982);
+  ctx.font = '500 31px Inter, Arial, sans-serif';
+  ctx.fillText('18 December 2026', 64, 1028);
+  ctx.textAlign = 'right';
+  ctx.fillText('#confunpackedBOM26', 1016, 1028);
   ctx.restore();
 }
 
@@ -84,6 +134,7 @@ function setStatus(message) { actionStatus.textContent = message; }
 photoInput.addEventListener('change', async () => {
   const [file] = photoInput.files;
   if (!file) return;
+  const request = ++photoRequest;
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) {
     photoInput.value = '';
     photoStatus.textContent = 'Choose a PNG, JPEG, or WebP photo up to 20 MB.';
@@ -91,18 +142,21 @@ photoInput.addEventListener('change', async () => {
   }
   const url = URL.createObjectURL(file);
   try {
-    state.photo = await loadImage(url);
-    state.zoom = state.photo.height > state.photo.width ? 1.16 : 1;
+    const photo = await loadImage(url);
+    if (request !== photoRequest) return;
+    state.photo = photo;
+    state.zoom = 1;
     state.x = 0;
     state.y = 0;
-    document.querySelector('#photo-zoom').value = String(state.zoom);
-    document.querySelector('#photo-x').value = '0';
-    document.querySelector('#photo-y').value = '0';
+    zoomInput.value = '1';
+    xInput.value = '0';
+    yInput.value = '0';
     cropControls.classList.remove('hidden');
-    downloadButton.disabled = false;
+    downloadButton.disabled = !state.ready;
     photoStatus.textContent = `${file.name} is ready. Adjust the crop if needed.`;
     render();
   } catch {
+    if (request !== photoRequest) return;
     photoStatus.textContent = 'That photo could not be opened. Choose another image.';
     photoInput.value = '';
   } finally {
@@ -110,12 +164,12 @@ photoInput.addEventListener('change', async () => {
   }
 });
 
-document.querySelector('#photo-zoom').addEventListener('input', event => { state.zoom = Number(event.target.value); render(); });
-document.querySelector('#photo-x').addEventListener('input', event => { state.x = Number(event.target.value); render(); });
-document.querySelector('#photo-y').addEventListener('input', event => { state.y = Number(event.target.value); render(); });
+zoomInput.addEventListener('input', event => { state.zoom = Number(event.target.value); render(); });
+xInput.addEventListener('input', event => { state.x = Number(event.target.value); render(); });
+yInput.addEventListener('input', event => { state.y = Number(event.target.value); render(); });
 
 downloadButton.addEventListener('click', () => {
-  if (!state.photo) return;
+  if (!state.ready || !state.photo) return;
   const link = document.createElement('a');
   link.download = 'conf26-unpacked-mumbai-attending-square.png';
   link.href = canvas.toDataURL('image/png');
@@ -141,12 +195,15 @@ document.querySelector('#open-linkedin').addEventListener('click', async () => {
 });
 
 Promise.all([
-  loadImage('assets/background.png'),
+  loadImage('mumbai-gateway-artwork.png'),
   loadImage('assets/splunk-by-cisco-white.svg'),
-]).then(([background, logo]) => {
-  state.background = background;
+  document.fonts.load('600 79px Inter').catch(() => {}),
+]).then(([artwork, logo]) => {
+  state.artwork = prepareArtwork(artwork);
   state.logo = logo;
-  document.fonts?.load?.('600 88px Inter').finally(render) || render();
+  state.ready = true;
+  render();
+  downloadButton.disabled = !state.photo;
 }).catch(() => {
   photoStatus.textContent = 'The event artwork could not be loaded. Refresh this page to try again.';
 });
